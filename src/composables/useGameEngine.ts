@@ -159,7 +159,8 @@ function createGameEngine() {
       gameState.fencers.player1.score,
       gameState.fencers.player2.score,
       gameState.timeRemaining,
-      gameState.isOvertime
+      gameState.isOvertime,
+      priorityOwner.value
     );
 
     if (winner) {
@@ -181,6 +182,9 @@ function createGameEngine() {
     ) {
       gameState.isOvertime = true;
       gameState.timeRemaining = GAME.OVERTIME_DURATION;
+      if (!priorityOwner.value) {
+        priorityOwner.value = Math.random() < 0.5 ? 'player1' : 'player2';
+      }
     }
   };
 
@@ -312,6 +316,15 @@ function createGameEngine() {
     }
   };
 
+  const restartGame = () => {
+    cleanup();
+    resetGame();
+    gameState.phase = 'playing';
+    setupKeyboardListeners();
+    startTimer();
+    startGameLoop();
+  };
+
   const cleanup = () => {
     stopTimer();
     stopGameLoop();
@@ -325,6 +338,7 @@ function createGameEngine() {
     priorityOwner,
     selectWeapon,
     startGame,
+    restartGame,
     resetGame,
     cleanup,
   };
@@ -341,6 +355,7 @@ export function useGameEngine() {
     priorityOwner: Ref<PlayerId | null>;
     selectWeapon: (weapon: WeaponType) => void;
     startGame: () => void;
+    restartGame: () => void;
     resetGame: () => void;
     cleanup: () => void;
   };

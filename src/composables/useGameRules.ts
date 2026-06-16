@@ -65,7 +65,8 @@ export function useGameRules() {
     score1: number,
     score2: number,
     timeRemaining: number,
-    isOvertime: boolean
+    isOvertime: boolean,
+    priorityOwner: PlayerId | null = null
   ): PlayerId | null => {
     if (score1 >= GAME.WIN_SCORE) return 'player1';
     if (score2 >= GAME.WIN_SCORE) return 'player2';
@@ -79,6 +80,10 @@ export function useGameRules() {
     if (timeRemaining <= 0 && isOvertime) {
       if (score1 > score2) return 'player1';
       if (score2 > score1) return 'player2';
+      if (score1 === score2) {
+        if (priorityOwner) return priorityOwner;
+        return Math.random() < 0.5 ? 'player1' : 'player2';
+      }
     }
 
     return null;
