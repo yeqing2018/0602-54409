@@ -1,0 +1,103 @@
+@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700;900&family=Orbitron:wght@400;500;700;900&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  font-family: Inter, system-ui, Avenir, Helvetica, Arial, sans-serif;
+  line-height: 1.5;
+  font-weight: 400;
+  color-scheme: dark;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html, body, #app {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #0a1628;
+}
+
+@layer components {
+  .btn-gold {
+    @apply px-8 py-3 bg-gradient-to-r from-yellow-600 via-yellow-500 to-yellow-600 
+           text-fencing-dark font-bold rounded-lg shadow-lg 
+           hover:shadow-yellow-500/50 hover:scale-105 
+           active:scale-95 transition-all duration-200 
+           border-2 border-yellow-400;
+  }
+
+  .btn-gold-sm {
+    @apply px-4 py-2 bg-gradient-to-r from-yellow-600 via-yellow-500 to-yellow-600 
+           text-fencing-dark font-semibold rounded-md shadow-md 
+           hover:shadow-yellow-500/30 hover:scale-105 
+           active:scale-95 transition-all duration-200;
+  }
+
+  .weapon-card {
+    @apply relative p-6 rounded-xl bg-gradient-to-br from-slate-800 to-slate-900 
+           border-2 border-transparent cursor-pointer
+           hover:border-fencing-gold/50 transition-all duration-300
+           hover:shadow-xl hover:shadow-fencing-gold/10;
+  }
+
+  .weapon-card.selected {
+    @apply border-fencing-gold shadow-2xl shadow-fencing-gold/30 
+           ring-2 ring-fencing-gold ring-offset-2 ring-offset-fencing-dark;
+  }
+
+  .score-display {
+    @apply font-orbitron text-6xl font-black tabular-nums;
+  }
+
+  .time-display {
+    @apply font-orbitron text-3xl font-bold tabular-nums text-fencing-gold;
+  }
+
+  .piste-container {
+    @apply relative w-full h-full overflow-hidden rounded-lg 
+           shadow-2xl border-4 border-fencing-gold/30;
+  }
+}
+
+.text-gold-gradient {
+  background: linear-gradient(135deg, #FFD700 0%, #d4af37 50%, #FFD700 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.perspective-piste {
+  perspective: 800px;
+}
+
+.grain-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0.03;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+  z-index: 9999;
+}
+
+@keyframes hitFlash {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(2) saturate(1.5); }
+}
+
+.hit-flash {
+  animation: hitFlash 0.2s ease-out;
+}
