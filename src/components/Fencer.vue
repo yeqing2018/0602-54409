@@ -20,16 +20,60 @@ const style = computed(() => ({
 
 const color = computed(() => props.fencer.color);
 
+const swordLength = computed(() => WEAPONS[props.weapon]?.swordLength || SWORD.LENGTH);
+
 const swordStyle = computed(() => {
   const attackExtend = props.fencer.isAttacking
-    ? Math.sin(props.fencer.attackProgress * Math.PI) * SWORD.LENGTH * 2
+    ? Math.sin(props.fencer.attackProgress * Math.PI) * swordLength.value * 2
     : 0;
+
+  const parryOffset = props.fencer.isParrying
+    ? Math.sin(props.fencer.parryProgress * Math.PI) * 15
+    : 0;
+
   return {
-    width: `${SWORD.LENGTH + attackExtend / 3}%`,
-    transform: `translateX(${attackExtend * 0.5}%)`,
-    transition: props.fencer.isAttacking ? 'none' : 'width 0.1s ease-out',
+    width: `${swordLength.value + attackExtend / 3}%`,
+    transform: `translateX(${attackExtend * 0.5}%) rotate(${parryOffset * 0.5}deg)`,
+    transition: props.fencer.isAttacking || props.fencer.isParrying ? 'none' : 'width 0.1s ease-out',
   };
 });
+
+const parryGlowStyle = computed(() => {
+  if (!props.fencer.isParrying) return {};
+  const intensity = Math.sin(props.fencer.parryProgress * Math.PI);
+  return {
+    boxShadow: `0 0 ${10 + intensity * 20}px ${color.value}, 0 0 ${20 + intensity * 30}px ${color.value}50`,
+  };
+});
+
+const riposteIndicatorStyle = computed(() => {
+  if (!props.fencer.canRiposte) return {};
+  return {
+    animation: 'riposte-pulse 0.5s ease-in-out infinite',
+  };
+});
+
+const footworkOffset = computed(() => {
+  if (props.fencer.footwork === 'idle') return { x: 0, y: 0, scale: 1 };
+  const progress = props.fencer.footworkProgress;
+  if (props.fencer.footwork === 'lunge') {
+    const stretch = 1 + Math.sin(progress * Math.PI) * 0.1;
+    return { x: 0, y: 0, scale: stretch };
+  }
+  if (props.fencer.footwork === 'flick') {
+    const jump = Math.sin(progress * Math.PI) * 2;
+    return { x: 0, y: -jump, scale: 1 };
+  }
+  if (props.fencer.footwork === 'cross') {
+    const lean = Math.sin(progress * Math.PI) * 3;
+    return { x: lean, y: 0, scale: 1 };
+  }
+  return { x: 0, y: 0, scale: 1 };
+});
+
+const bodyStyle = computed(() => ({
+  transform: `translateY(${footworkOffset.value.y}px) scale(${footworkOffset.value.scale})`,
+}));
 
 const weaponSvg = computed(() => {
   const w = WEAPONS[props.weapon];
@@ -54,7 +98,21 @@ const weaponSvg = computed(() => {
       :style="{ backgroundColor: color, color: color }"
     />
 
-    <svg viewBox="0 0 100 200" class="w-full h-full overflow-visible">
+    <div
+      v-if="fencer.canRiposte"
+      class="absolute -top-5 left-1/2 -translate-x-1/2 z-20 px-2 py-0.5 text-[10px] font-bold rounded-full bg-yellow-500 text-black"
+      :style="riposteIndicatorStyle"
+    >
+      还击
+    </div>
+
+    <div
+      v-if="fencer.isParrying"
+      class="absolute inset-0 rounded-lg pointer-events-none z-5"
+      :style="parryGlowStyle"
+    />
+
+    <svg viewBox="0 0 100 200" class="w-full h-full overflow-visible" :style="bodyStyle">
       <defs>
         <linearGradient :id="`bodyGrad-${fencer.id}`" x1="0%" y1="0%" x2="100%" y2="100%">
           <stop offset="0%" :stop-color="color" stop-opacity="1" />
@@ -62,6 +120,13 @@ const weaponSvg = computed(() => {
         </linearGradient>
         <filter :id="`glow-${fencer.id}`">
           <feGaussianBlur stdDeviation="1" result="coloredBlur" />
+          <feMerge>
+            <feMergeNode in="coloredBlur" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+        <filter :id="`parryGlow-${fencer.id}`">
+          <feGaussianBlur stdDeviation="2" result="coloredBlur" />
           <feMerge>
             <feMergeNode in="coloredBlur" />
             <feMergeNode in="SourceGraphic" />
@@ -96,6 +161,7 @@ const weaponSvg = computed(() => {
           d="M70,60 L80,55 L90,58 L88,62 L78,63 Z"
           fill="rgba(255,255,255,0.8)"
           stroke="rgba(200,200,200,0.5)"
+          :filter="fencer.isParrying ? `url(#parryGlow-${fencer.id})` : ''"
         />
         <path
           d="M88,60 L96,59 L94,56 L100,57 L100,63 L94,64 L96,61 L88,62 Z"
@@ -104,18 +170,18 @@ const weaponSvg = computed(() => {
           stroke-width="0.5"
         />
         <rect
-          x="99"
+          :x="99"
           y="58.5"
-          width="30"
+          :width="swordLength * 3"
           height="3"
           rx="1"
           fill="#c0c0c0"
           stroke="#909090"
           stroke-width="0.5"
-          :filter="`url(#glow-${fencer.id})`"
+          :filter="fencer.isParrying ? `url(#parryGlow-${fencer.id})` : `url(#glow-${fencer.id})`"
         />
-        <circle cx="129" cy="60" r="1.5" :fill="color" opacity="0.8" />
-        <path :d="`M130,60 ${weaponSvg}`" fill="#d0d0d0" opacity="0.6" />
+        <circle :cx="99 + swordLength * 3" cy="60" r="1.5" :fill="color" opacity="0.8" />
+        <path :d="`M${99 + swordLength * 3},60 ${weaponSvg}`" fill="#d0d0d0" opacity="0.6" />
       </g>
 
       <g class="rear-arm-group">
@@ -164,6 +230,41 @@ const weaponSvg = computed(() => {
           :opacity="0.8 - fencer.attackProgress * 0.8"
         />
       </g>
+
+      <g v-if="fencer.isParrying" class="parry-effect">
+        <circle
+          cx="110"
+          cy="60"
+          :r="10 + Math.sin(fencer.parryProgress * Math.PI) * 15"
+          fill="none"
+          :stroke="color"
+          stroke-width="2"
+          :opacity="0.6 - fencer.parryProgress * 0.4"
+        />
+        <circle
+          cx="110"
+          cy="60"
+          :r="5 + Math.sin(fencer.parryProgress * Math.PI) * 8"
+          fill="none"
+          :stroke="'#ffffff'"
+          stroke-width="1"
+          :opacity="0.8 - fencer.parryProgress * 0.6"
+        />
+      </g>
     </svg>
+
+    <div
+      v-if="fencer.footwork !== 'idle'"
+      class="absolute bottom-0 left-1/2 -translate-x-1/2 text-[9px] font-bold text-white/70 whitespace-nowrap"
+    >
+      {{ fencer.footwork === 'lunge' ? '弓步' : fencer.footwork === 'flick' ? '弹跳' : '交叉' }}
+    </div>
   </div>
 </template>
+
+<style scoped>
+@keyframes riposte-pulse {
+  0%, 100% { transform: translateX(-50%) scale(1); opacity: 1; }
+  50% { transform: translateX(-50%) scale(1.2); opacity: 0.7; }
+}
+</style>

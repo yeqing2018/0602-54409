@@ -51,26 +51,123 @@ export function useCollision() {
     };
   };
 
-  const getSwordTipPosition = (fencer: FencerState) => {
+  const getSwordTipPosition = (fencer: FencerState, swordLength: number = SWORD.LENGTH) => {
     const direction = fencer.facing === 'right' ? 1 : -1;
-    const attackOffset = fencer.isAttacking ? Math.sin(fencer.attackProgress * Math.PI) * SWORD.LENGTH * 0.4 : 0;
-    const baseOffset = (FENCER.WIDTH / 2 + SWORD.LENGTH * 0.5);
+    const attackOffset = fencer.isAttacking ? Math.sin(fencer.attackProgress * Math.PI) * swordLength * 0.5 : 0;
+    const baseOffset = (FENCER.WIDTH / 2 + swordLength * 0.4);
+    const verticalOffset = fencer.isAttacking ? Math.sin(fencer.attackProgress * Math.PI) * 2 : 0;
 
     return {
       x: fencer.x + direction * (baseOffset + attackOffset),
+      y: fencer.y - FENCER.HEIGHT * 0.15 - verticalOffset,
+    };
+  };
+
+  const getSwordBasePosition = (fencer: FencerState) => {
+    const direction = fencer.facing === 'right' ? 1 : -1;
+    return {
+      x: fencer.x + direction * (FENCER.WIDTH / 2),
       y: fencer.y - FENCER.HEIGHT * 0.15,
     };
   };
 
-  const checkSwordHit = (
-    attacker: FencerState,
-    defender: FencerState
-  ): { hit: boolean; bodyPart: BodyPart | null } => {
-    if (!attacker.isAttacking) {
-      return { hit: false, bodyPart: null };
+  const getSwordMidPosition = (fencer: FencerState, swordLength: number = SWORD.LENGTH) => {
+    const tip = getSwordTipPosition(fencer, swordLength);
+    const base = getSwordBasePosition(fencer);
+    return {
+      x: (tip.x + base.x) / 2,
+      y: (tip.y + base.y) / 2,
+    };
+  };
+
+  const pointToLineDistance = (
+    px: number, py: number,
+    x1: number, y1: number,
+    x2: number, y2: number
+  ): number => {
+    const A = px - x1;
+    const B = py - y1;
+    const C = x2 - x1;
+    const D = y2 - y1;
+
+    const dot = A * C + B * D;
+    const lenSq = C * C + D * D;
+    let param = -1;
+    if (lenSq !== 0) param = dot / lenSq;
+
+    let xx, yy;
+    if (param < 0) {
+      xx = x1; yy = y1;
+    } else if (param > 1) {
+      xx = x2; yy = y2;
+    } else {
+      xx = x1 + param * C;
+      yy = y1 + param * D;
     }
 
-    const tipPos = getSwordTipPosition(attacker);
+    const dx = px - xx;
+    const dy = py - yy;
+    return Math.sqrt(dx * dx + dy * dy);
+  };
+
+  const checkSwordClash = (
+    fencer1: FencerState,
+    fencer2: FencerState,
+    swordLength: number = SWORD.LENGTH
+  ): boolean => {
+    if (!fencer1.isAttacking && !fencer2.isAttacking) return false;
+    if (!fencer1.isParrying && !fencer2.isParrying && !fencer1.isAttacking && !fencer2.isAttacking) return false;
+
+    const tip1 = getSwordTipPosition(fencer1, swordLength);
+    const base1 = getSwordBasePosition(fencer1);
+    const tip2 = getSwordTipPosition(fencer2, swordLength);
+    const base2 = getSwordBasePosition(fencer2);
+
+    const dist = pointToLineDistance(tip2.x, tip2.y, base1.x, base1.y, tip1.x, tip1.y);
+    return dist < SWORD.CLASH_RANGE;
+  };
+
+  const checkParry = (
+    defender: FencerState,
+    attacker: FencerState,
+    swordLength: number = SWORD.LENGTH
+  ): boolean => {
+    if (!defender.isParrying) return false;
+    if (!attacker.isAttacking) return false;
+
+    const parryProgress = defender.parryProgress;
+    const parryPeak = parryProgress >= 0.2 && parryProgress <= 0.7;
+
+    if (!parryPeak) return false;
+
+    const attackerTip = getSwordTipPosition(attacker, swordLength);
+    const defenderTip = getSwordTipPosition(defender, swordLength);
+    const defenderBase = getSwordBasePosition(defender);
+
+    const distToSword = pointToLineDistance(
+      attackerTip.x, attackerTip.y,
+      defenderBase.x, defenderBase.y,
+      defenderTip.x, defenderTip.y
+    );
+
+    return distToSword < SWORD.HIT_RANGE * 1.8;
+  };
+
+  const checkSwordHit = (
+    attacker: FencerState,
+    defender: FencerState,
+    swordLength: number = SWORD.LENGTH
+  ): { hit: boolean; bodyPart: BodyPart | null; parried: boolean } => {
+    if (!attacker.isAttacking) {
+      return { hit: false, bodyPart: null, parried: false };
+    }
+
+    const parried = checkParry(defender, attacker, swordLength);
+    if (parried) {
+      return { hit: false, bodyPart: null, parried: true };
+    }
+
+    const tipPos = getSwordTipPosition(attacker, swordLength);
     const defenderParts = getBodyPartBounds(defender);
 
     const hitRange = SWORD.HIT_RANGE;
@@ -85,11 +182,11 @@ export function useCollision() {
         tipPos.y >= bounds.top - hitRange &&
         tipPos.y <= bounds.bottom + hitRange
       ) {
-        return { hit: true, bodyPart: part };
+        return { hit: true, bodyPart: part, parried: false };
       }
     }
 
-    return { hit: false, bodyPart: null };
+    return { hit: false, bodyPart: null, parried: false };
   };
 
   const checkFencerCollision = (
@@ -119,12 +216,33 @@ export function useCollision() {
     fencer2.x = midPoint - overlap;
   };
 
+  const getDistanceBetweenFencers = (f1: FencerState, f2: FencerState): number => {
+    const dx = f1.x - f2.x;
+    const dy = f1.y - f2.y;
+    return Math.sqrt(dx * dx + dy * dy);
+  };
+
+  const isInAttackRange = (
+    attacker: FencerState,
+    defender: FencerState,
+    swordLength: number = SWORD.LENGTH
+  ): boolean => {
+    const dist = getDistanceBetweenFencers(attacker, defender);
+    return dist < swordLength + FENCER.WIDTH / 2 + SWORD.HIT_RANGE;
+  };
+
   return {
     getFencerBounds,
     getBodyPartBounds,
     getSwordTipPosition,
+    getSwordBasePosition,
+    getSwordMidPosition,
     checkSwordHit,
+    checkSwordClash,
+    checkParry,
     checkFencerCollision,
     resolveFencerCollision,
+    getDistanceBetweenFencers,
+    isInAttackRange,
   };
 }
